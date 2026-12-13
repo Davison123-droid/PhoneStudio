@@ -3,7 +3,7 @@
 An island at the top centre of the screen and a taskbar down the left edge.
 
 - **Island:** shows the time and date by default. Choose what it shows (time, date, your own text, battery), its width, height and distance from the top. Tap it to expand, long-press it to open settings.
-- **Taskbar (left side):** clock and date, the apps you pin, and a power button. It slides away when you open an app and slides back when you return to your home screen.
+- **Taskbar (left side):** clock and date, the apps you pin, and a power button. Tap **-** to minimize it to a **+** button; tap **+** to restore it. It slides away when you open an app and slides back when you return to your home screen.
 - **Power button:** opens your phone's own power menu. If your phone is rooted and you switch "Use root" on, Restart and Shut down act directly.
 
 It uses an accessibility service only to see which app is in front. It does not read screen content.

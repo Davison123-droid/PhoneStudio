@@ -75,6 +75,7 @@ class MainActivity : Activity() {
 
         col.addView(section("Taskbar"))
         col.addView(button("Choose taskbar apps") { startActivity(Intent(this, AppsActivity::class.java)) })
+        col.addView(text("Tap - to minimize the taskbar, then tap + on the left edge to restore it.", 12f, false, "#9AA3AD"))
 
         col.addView(section("Power button"))
         col.addView(Switch(this).apply {

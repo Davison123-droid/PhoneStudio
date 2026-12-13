@@ -11,6 +11,7 @@ object Prefs {
     const val TOP = "island_top"
     const val APPS = "pinned_apps"
     const val ROOT = "use_root"
+    const val BAR_MINIMIZED = "taskbar_minimized"
 
     fun of(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences("phone_studio", Context.MODE_PRIVATE)

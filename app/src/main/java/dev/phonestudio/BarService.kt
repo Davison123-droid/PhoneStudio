@@ -220,6 +220,11 @@ class BarService : AccessibilityService() {
     // ---------- taskbar ----------
 
     private fun buildBar() {
+        if (prefs.getBoolean(Prefs.BAR_MINIMIZED, false)) {
+            buildMinimizedBar()
+            return
+        }
+
         val pm = packageManager
         val maxApps = ((resources.displayMetrics.heightPixels / resources.displayMetrics.density - 190) / 50)
             .toInt().coerceIn(1, 8)
@@ -234,6 +239,15 @@ class BarService : AccessibilityService() {
                 cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
             }
         }
+        val minimize = TextView(this).apply {
+            text = "-"
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                prefs.edit().putBoolean(Prefs.BAR_MINIMIZED, true).apply()
+            }
+        }
         val clock = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 15f
             typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
@@ -241,6 +255,7 @@ class BarService : AccessibilityService() {
         val date = TextView(this).apply {
             setTextColor(Color.parseColor("#9AA3AD")); textSize = 10f; gravity = Gravity.CENTER
         }
+        box.addView(minimize, LinearLayout.LayoutParams(dp(46), dp(30)))
         box.addView(clock)
         box.addView(date)
         box.addView(divider())
@@ -276,6 +291,38 @@ class BarService : AccessibilityService() {
         wm.addView(box, lp)
         barShown = true
         if (inApp) { box.visibility = View.GONE; box.alpha = 0f; barShown = false }
+    }
+
+    private fun buildMinimizedBar() {
+        val handle = TextView(this).apply {
+            text = "+"
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.argb(217, 17, 20, 24))
+                cornerRadii = floatArrayOf(0f, 0f, dp(18).toFloat(), dp(18).toFloat(),
+                    dp(18).toFloat(), dp(18).toFloat(), 0f, 0f)
+            }
+            setOnClickListener {
+                prefs.edit().putBoolean(Prefs.BAR_MINIMIZED, false).apply()
+            }
+        }
+        val lp = WindowManager.LayoutParams(
+            dp(30), dp(52),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+
+        bar = handle
+        barClock = null
+        barDate = null
+        wm.addView(handle, lp)
+        barShown = true
+        if (inApp) { handle.visibility = View.GONE; handle.alpha = 0f; barShown = false }
     }
 
     private fun divider(): View = View(this).apply {
