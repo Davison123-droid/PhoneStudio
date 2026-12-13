@@ -1,10 +1,12 @@
 package dev.phonestudio
 
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.Button
@@ -73,8 +75,41 @@ class MainActivity : Activity() {
         slider(col, "Height (dp)", Prefs.H, 24, 64, 36)
         slider(col, "Top offset without camera cutout (dp)", Prefs.TOP, 0, 80, 10)
         col.addView(text("Tap the island to expand it. Long-press it to open this screen.", 12f, false, "#9AA3AD"))
+        col.addView(Switch(this).apply {
+            text = "Show dynamic island"; setTextColor(Color.WHITE)
+            isChecked = p.getBoolean(Prefs.ISLAND_ENABLED, true)
+            setOnCheckedChangeListener { _, on -> p.edit().putBoolean(Prefs.ISLAND_ENABLED, on).apply() }
+        })
+        col.addView(Switch(this).apply {
+            text = "Use a custom island time"; setTextColor(Color.WHITE)
+            isChecked = p.getBoolean(Prefs.CUSTOM_TIME_ENABLED, false)
+            setOnCheckedChangeListener { _, on ->
+                p.edit().putBoolean(Prefs.CUSTOM_TIME_ENABLED, on).apply()
+            }
+        })
+        col.addView(button("Set custom island time") {
+            TimePickerDialog(
+                this,
+                { _, hour, minute ->
+                    p.edit()
+                        .putInt(Prefs.CUSTOM_TIME_HOUR, hour)
+                        .putInt(Prefs.CUSTOM_TIME_MINUTE, minute)
+                        .putBoolean(Prefs.CUSTOM_TIME_ENABLED, true)
+                        .apply()
+                },
+                p.getInt(Prefs.CUSTOM_TIME_HOUR, 12),
+                p.getInt(Prefs.CUSTOM_TIME_MINUTE, 0),
+                DateFormat.is24HourFormat(this)
+            ).show()
+        })
+        col.addView(text("Custom time changes only the island display, not your phone's clock.", 12f, false, "#9AA3AD"))
 
         col.addView(section("Taskbar"))
+        col.addView(Switch(this).apply {
+            text = "Show taskbar"; setTextColor(Color.WHITE)
+            isChecked = p.getBoolean(Prefs.BAR_ENABLED, true)
+            setOnCheckedChangeListener { _, on -> p.edit().putBoolean(Prefs.BAR_ENABLED, on).apply() }
+        })
         col.addView(button("Choose taskbar apps") { startActivity(Intent(this, AppsActivity::class.java)) })
         col.addView(text("Tap - to minimize the taskbar, then tap + on the left edge to restore it.", 12f, false, "#9AA3AD"))
         col.addView(section("Notifications"))

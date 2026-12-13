@@ -12,6 +12,11 @@ object Prefs {
     const val APPS = "pinned_apps"
     const val ROOT = "use_root"
     const val BAR_MINIMIZED = "taskbar_minimized"
+    const val ISLAND_ENABLED = "island_enabled"
+    const val BAR_ENABLED = "taskbar_enabled"
+    const val CUSTOM_TIME_ENABLED = "custom_island_time_enabled"
+    const val CUSTOM_TIME_HOUR = "custom_island_time_hour"
+    const val CUSTOM_TIME_MINUTE = "custom_island_time_minute"
 
     fun of(c: Context): SharedPreferences =
         c.applicationContext.getSharedPreferences("phone_studio", Context.MODE_PRIVATE)

@@ -17,6 +17,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -50,6 +51,8 @@ class BarService : AccessibilityService() {
     private var notificationCountView: TextView? = null
     private var notificationPanel: View? = null
     private var notificationRows: LinearLayout? = null
+    private var quickAccess: View? = null
+    private var quickSettingsPanel: View? = null
 
     private var power: View? = null
     private var battery = 0
@@ -136,9 +139,11 @@ class BarService : AccessibilityService() {
         try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
         try { unregisterReceiver(notificationReceiver) } catch (e: Exception) {}
         hideNotifications()
+        hideQuickSettings()
         hidePower()
         removeIsland()
         removeBar()
+        removeQuickAccess()
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
@@ -242,6 +247,7 @@ class BarService : AccessibilityService() {
     // ---------- taskbar ----------
 
     private fun buildBar() {
+        if (!prefs.getBoolean(Prefs.BAR_ENABLED, true)) return
         if (prefs.getBoolean(Prefs.BAR_MINIMIZED, false)) {
             buildMinimizedBar()
             return
@@ -398,6 +404,143 @@ class BarService : AccessibilityService() {
         bar?.let { try { wm.removeView(it) } catch (e: Exception) {} }
         bar = null; barClock = null; barDate = null
         notificationCountView = null
+    }
+
+    private fun buildQuickAccess() {
+        val button = TextView(this).apply {
+            text = "⚙"
+            textSize = 21f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.argb(217, 17, 20, 24))
+                shape = GradientDrawable.OVAL
+            }
+            setOnClickListener { showQuickSettings() }
+        }
+        val lp = WindowManager.LayoutParams(
+            dp(44), dp(44),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(8)
+            y = dp(42)
+        }
+        quickAccess = button
+        wm.addView(button, lp)
+    }
+
+    private fun showQuickSettings() {
+        if (quickSettingsPanel != null) {
+            hideQuickSettings()
+            return
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            setOnClickListener { hideQuickSettings() }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(16))
+            isClickable = true
+            setOnClickListener {}
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1B1F24"))
+                cornerRadius = dp(22).toFloat()
+            }
+        }
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("Quick settings", 18f, Color.WHITE, true),
+            LinearLayout.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(action("Close") { hideQuickSettings() })
+        card.addView(header)
+        val firstRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        firstRow.addView(quickTile("Wi-Fi") {
+            openSystemSettings("android.settings.panel.action.WIFI", Settings.ACTION_WIFI_SETTINGS)
+        }, tileLayoutParams())
+        firstRow.addView(quickTile("Bluetooth") {
+            openSystemSettings("android.settings.panel.action.BLUETOOTH", Settings.ACTION_BLUETOOTH_SETTINGS)
+        }, tileLayoutParams())
+        card.addView(firstRow)
+        val secondRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        secondRow.addView(quickTile("NFC") {
+            openSystemSettings("android.settings.panel.action.NFC", Settings.ACTION_NFC_SETTINGS)
+        }, tileLayoutParams())
+        secondRow.addView(quickTile("Internet") {
+            openSystemSettings(
+                "android.settings.panel.action.INTERNET_CONNECTIVITY",
+                Settings.ACTION_WIRELESS_SETTINGS
+            )
+        }, tileLayoutParams())
+        card.addView(secondRow)
+        card.addView(quickTile("Open Android Settings") {
+            openSystemSettings(Settings.ACTION_SETTINGS)
+        }, LinearLayout.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(6)
+        })
+        root.addView(card, FrameLayout.LayoutParams(
+            dp(300), WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END
+        ).apply {
+            setMargins(dp(8), dp(94), dp(8), 0)
+        })
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        )
+        quickSettingsPanel = root
+        wm.addView(root, lp)
+    }
+
+    private fun tileLayoutParams() =
+        LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+            setMargins(dp(4), dp(4), dp(4), dp(4))
+        }
+
+    private fun quickTile(title: String, onTap: () -> Unit) = TextView(this).apply {
+        text = title
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        isClickable = true
+        background = GradientDrawable().apply {
+            setColor(Color.parseColor("#30363D"))
+            cornerRadius = dp(14).toFloat()
+        }
+        setOnClickListener { onTap() }
+    }
+
+    private fun openSystemSettings(action: String, fallback: String? = null) {
+        hideQuickSettings()
+        try {
+            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: android.content.ActivityNotFoundException) {
+            if (fallback == null) {
+                android.widget.Toast.makeText(this, "This setting isn't available on this device.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            try {
+                startActivity(Intent(fallback).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(this, "This setting isn't available on this device.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun hideQuickSettings() {
+        quickSettingsPanel?.let { try { wm.removeView(it) } catch (e: Exception) {} }
+        quickSettingsPanel = null
+    }
+
+    private fun removeQuickAccess() {
+        quickAccess?.let { try { wm.removeView(it) } catch (e: Exception) {} }
+        quickAccess = null
     }
 
     private fun updateNotificationCount() {
@@ -577,7 +720,11 @@ class BarService : AccessibilityService() {
     private fun rebuild() {
         if (!ready) return
         removeIsland(); removeBar()
-        buildIsland(); buildBar()
+        removeQuickAccess()
+        hideQuickSettings()
+        if (prefs.getBoolean(Prefs.ISLAND_ENABLED, true)) buildIsland()
+        buildBar()
+        buildQuickAccess()
         refreshTexts()
     }
 
@@ -589,12 +736,22 @@ class BarService : AccessibilityService() {
         val d = SimpleDateFormat("EEE d MMM", loc).format(now)
         barClock?.text = t
         barDate?.text = d
+        val islandTime = if (prefs.getBoolean(Prefs.CUSTOM_TIME_ENABLED, false)) {
+            String.format(
+                loc,
+                "%02d:%02d",
+                prefs.getInt(Prefs.CUSTOM_TIME_HOUR, 12),
+                prefs.getInt(Prefs.CUSTOM_TIME_MINUTE, 0)
+            )
+        } else {
+            t
+        }
         val (m, s) = when (prefs.getString(Prefs.MODE, "time_date")) {
-            "time" -> t to d
-            "date" -> d to t
-            "text" -> (prefs.getString(Prefs.TEXT, "") ?: "") to "$t · $d"
-            "battery" -> "$battery%" to "$t · $d"
-            else -> "$t · $d" to "Battery $battery%"
+            "time" -> islandTime to d
+            "date" -> d to islandTime
+            "text" -> (prefs.getString(Prefs.TEXT, "") ?: "") to "$islandTime · $d"
+            "battery" -> "$battery%" to "$islandTime · $d"
+            else -> "$islandTime · $d" to "Battery $battery%"
         }
         islandMain?.text = m
         islandSub?.text = s
