@@ -51,7 +51,6 @@ class BarService : AccessibilityService() {
     private var notificationCountView: TextView? = null
     private var notificationPanel: View? = null
     private var notificationRows: LinearLayout? = null
-    private var quickAccess: View? = null
     private var quickSettingsPanel: View? = null
 
     private var power: View? = null
@@ -143,7 +142,6 @@ class BarService : AccessibilityService() {
         hidePower()
         removeIsland()
         removeBar()
-        removeQuickAccess()
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
@@ -285,6 +283,7 @@ class BarService : AccessibilityService() {
         box.addView(date)
         box.addView(divider())
         box.addView(notificationButton(), LinearLayout.LayoutParams(dp(46), dp(46)))
+        box.addView(quickSettingsButton(), LinearLayout.LayoutParams(dp(46), dp(46)))
 
         val appList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -406,33 +405,15 @@ class BarService : AccessibilityService() {
         notificationCountView = null
     }
 
-    private fun buildQuickAccess() {
-        val button = TextView(this).apply {
+    private fun quickSettingsButton(): View =
+        TextView(this).apply {
             text = "⚙"
             textSize = 21f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.argb(217, 17, 20, 24))
-                shape = GradientDrawable.OVAL
-            }
+            contentDescription = "Quick settings"
             setOnClickListener { showQuickSettings() }
         }
-        val lp = WindowManager.LayoutParams(
-            dp(44), dp(44),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(8)
-            y = dp(42)
-        }
-        quickAccess = button
-        wm.addView(button, lp)
-    }
 
     private fun showQuickSettings() {
         if (quickSettingsPanel != null) {
@@ -483,10 +464,8 @@ class BarService : AccessibilityService() {
             topMargin = dp(6)
         })
         root.addView(card, FrameLayout.LayoutParams(
-            dp(300), WindowManager.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END
-        ).apply {
-            setMargins(dp(8), dp(94), dp(8), 0)
-        })
+            dp(300), WindowManager.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.CENTER_VERTICAL
+        ).apply { leftMargin = dp(72) })
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -536,11 +515,6 @@ class BarService : AccessibilityService() {
     private fun hideQuickSettings() {
         quickSettingsPanel?.let { try { wm.removeView(it) } catch (e: Exception) {} }
         quickSettingsPanel = null
-    }
-
-    private fun removeQuickAccess() {
-        quickAccess?.let { try { wm.removeView(it) } catch (e: Exception) {} }
-        quickAccess = null
     }
 
     private fun updateNotificationCount() {
@@ -720,11 +694,9 @@ class BarService : AccessibilityService() {
     private fun rebuild() {
         if (!ready) return
         removeIsland(); removeBar()
-        removeQuickAccess()
         hideQuickSettings()
         if (prefs.getBoolean(Prefs.ISLAND_ENABLED, true)) buildIsland()
         buildBar()
-        buildQuickAccess()
         refreshTexts()
     }
 
