@@ -255,7 +255,7 @@ class BarService : AccessibilityService() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(6), dp(14), dp(6), dp(14))
+            setPadding(dp(4), dp(8), dp(4), dp(8))
             val r = dp(22).toFloat()
             background = GradientDrawable().apply {
                 setColor(Color.argb(217, 17, 20, 24))
@@ -278,12 +278,19 @@ class BarService : AccessibilityService() {
         val date = TextView(this).apply {
             setTextColor(Color.parseColor("#9AA3AD")); textSize = 10f; gravity = Gravity.CENTER
         }
-        box.addView(minimize, LinearLayout.LayoutParams(dp(46), dp(30)))
+        box.addView(minimize, LinearLayout.LayoutParams(dp(40), dp(28)))
         box.addView(clock)
         box.addView(date)
         box.addView(divider())
-        box.addView(notificationButton(), LinearLayout.LayoutParams(dp(46), dp(46)))
-        box.addView(quickSettingsButton(), LinearLayout.LayoutParams(dp(46), dp(46)))
+        box.addView(notificationButton(), LinearLayout.LayoutParams(dp(40), dp(40)))
+        val pw = ImageView(this).apply {
+            setImageResource(R.drawable.ic_power)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            contentDescription = "Power menu"
+            setOnClickListener { showPower() }
+        }
+        box.addView(pw, LinearLayout.LayoutParams(dp(40), dp(40)))
+        box.addView(quickSettingsButton(), LinearLayout.LayoutParams(dp(40), dp(40)))
 
         val appList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -296,22 +303,18 @@ class BarService : AccessibilityService() {
                 setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener { launch(pkg) }
             }
-            appList.addView(iv, LinearLayout.LayoutParams(dp(46), dp(46)))
+            appList.addView(iv, LinearLayout.LayoutParams(dp(40), dp(40)))
         }
-        val appScroll = ScrollView(this).apply {
-            isFillViewport = false
-            addView(appList)
+        if (appList.childCount > 0) {
+            box.addView(divider())
+            val maxScrollHeight = (resources.displayMetrics.heightPixels - dp(280)).coerceAtLeast(dp(40))
+            val scrollHeight = (appList.childCount * dp(40)).coerceAtMost(maxScrollHeight)
+            val appScroll = ScrollView(this).apply {
+                isFillViewport = false
+                addView(appList)
+            }
+            box.addView(appScroll, LinearLayout.LayoutParams(dp(40), scrollHeight))
         }
-        val scrollHeight = (resources.displayMetrics.heightPixels - dp(240)).coerceAtLeast(dp(46))
-        box.addView(appScroll, LinearLayout.LayoutParams(dp(46), scrollHeight))
-
-        box.addView(divider())
-        val pw = ImageView(this).apply {
-            setImageResource(R.drawable.ic_power)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setOnClickListener { showPower() }
-        }
-        box.addView(pw, LinearLayout.LayoutParams(dp(46), dp(46)))
 
         val lp = WindowManager.LayoutParams(
             dp(62), WindowManager.LayoutParams.WRAP_CONTENT,
@@ -338,7 +341,7 @@ class BarService : AccessibilityService() {
             setTextColor(Color.WHITE)
             textSize = 18f
             gravity = Gravity.CENTER
-        }, FrameLayout.LayoutParams(dp(46), dp(46)))
+        }, FrameLayout.LayoutParams(dp(40), dp(40)))
         notificationCountView = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 10f
@@ -389,7 +392,7 @@ class BarService : AccessibilityService() {
 
     private fun divider(): View = View(this).apply {
         setBackgroundColor(Color.parseColor("#33FFFFFF"))
-        layoutParams = LinearLayout.LayoutParams(dp(30), dp(1)).apply { setMargins(0, dp(8), 0, dp(8)) }
+        layoutParams = LinearLayout.LayoutParams(dp(30), dp(1)).apply { setMargins(0, dp(5), 0, dp(5)) }
     }
 
     private fun launch(pkg: String) {
