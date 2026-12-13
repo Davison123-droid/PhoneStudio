@@ -294,16 +294,19 @@ class BarService : AccessibilityService() {
     }
 
     private fun buildMinimizedBar() {
-        val handle = TextView(this).apply {
-            text = "+"
-            setTextColor(Color.WHITE)
-            textSize = 24f
+        val handle = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 setColor(Color.argb(217, 17, 20, 24))
                 cornerRadii = floatArrayOf(0f, 0f, dp(18).toFloat(), dp(18).toFloat(),
                     dp(18).toFloat(), dp(18).toFloat(), 0f, 0f)
             }
+            addView(TextView(this@BarService).apply {
+                text = "+"
+                setTextColor(Color.WHITE)
+                textSize = 24f
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(30), dp(52)))
             setOnClickListener {
                 prefs.edit().putBoolean(Prefs.BAR_MINIMIZED, false).apply()
             }
