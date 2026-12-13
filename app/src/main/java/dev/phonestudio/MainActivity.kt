@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         col.addView(section("Island size and position"))
         slider(col, "Width (dp)", Prefs.W, 100, 280, 190)
         slider(col, "Height (dp)", Prefs.H, 24, 64, 36)
-        slider(col, "Distance from top (dp)", Prefs.TOP, 0, 80, 10)
+        slider(col, "Top offset without camera cutout (dp)", Prefs.TOP, 0, 80, 10)
         col.addView(text("Tap the island to expand it. Long-press it to open this screen.", 12f, false, "#9AA3AD"))
 
         col.addView(section("Taskbar"))

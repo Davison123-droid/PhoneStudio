@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -20,7 +21,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -28,6 +28,7 @@ import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class BarService : AccessibilityService() {
 
@@ -45,11 +46,12 @@ class BarService : AccessibilityService() {
     private var bar: LinearLayout? = null
     private var barClock: TextView? = null
     private var barDate: TextView? = null
-    private var barShown = true
-    private var inApp = false
 
     private var power: View? = null
     private var battery = 0
+
+    private var islandCenterX = 0
+    private var islandCenterY = 0
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         ui.post { rebuild() }
@@ -101,6 +103,11 @@ class BarService : AccessibilityService() {
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (ready) rebuild()
+    }
+
     override fun onInterrupt() {}
 
     private fun shutdown() {
@@ -114,25 +121,7 @@ class BarService : AccessibilityService() {
         removeBar()
     }
 
-    // ---------- foreground app tracking ----------
-
-    override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (!ready || e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val pkg = e.packageName?.toString() ?: return
-        if (pkg == packageName || pkg == "com.android.systemui" || pkg == "android") return
-        if (pkg in imePackages()) return
-        inApp = pkg !in homePackages()
-        setBarShown(!inApp)
-    }
-
-    private fun homePackages(): Set<String> =
-        packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-        ).map { it.activityInfo.packageName }.toSet()
-
-    private fun imePackages(): Set<String> =
-        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
-            .enabledInputMethodList.map { it.packageName }.toSet()
+    override fun onAccessibilityEvent(e: AccessibilityEvent) {}
 
     // ---------- island ----------
 
@@ -140,6 +129,16 @@ class BarService : AccessibilityService() {
         val w = prefs.getInt(Prefs.W, 190)
         val h = prefs.getInt(Prefs.H, 36)
         val top = prefs.getInt(Prefs.TOP, 10)
+        val screenWidth = resources.displayMetrics.widthPixels
+        val cameraCutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            wm.defaultDisplay.cutout?.boundingRects
+                ?.minByOrNull { abs(it.centerX() - screenWidth / 2) + it.top * 2 }
+        } else {
+            null
+        }
+        islandCenterX = cameraCutout?.centerX() ?: screenWidth / 2
+        islandCenterY = cameraCutout?.centerY()?.coerceAtLeast(dp(h) / 2)
+            ?: (dp(top) + dp(h) / 2)
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -180,8 +179,9 @@ class BarService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(top)
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = islandCenterX - dp(w) / 2
+            y = (islandCenterY - dp(h) / 2).coerceAtLeast(0)
         }
         expanded = false
         island = box; islandMain = main; islandSub = sub; islandLp = lp
@@ -205,6 +205,8 @@ class BarService : AccessibilityService() {
                 val f = a.animatedValue as Float
                 lp.width = (fromW + (toW - fromW) * f).toInt()
                 lp.height = (fromH + (toH - fromH) * f).toInt()
+                lp.x = islandCenterX - lp.width / 2
+                lp.y = (islandCenterY - lp.height / 2).coerceAtLeast(0)
                 (box.background as GradientDrawable).cornerRadius = lp.height / 2.4f
                 try { wm.updateViewLayout(box, lp) } catch (e: Exception) {}
             }
@@ -289,8 +291,6 @@ class BarService : AccessibilityService() {
 
         bar = box; barClock = clock; barDate = date
         wm.addView(box, lp)
-        barShown = true
-        if (inApp) { box.visibility = View.GONE; box.alpha = 0f; barShown = false }
     }
 
     private fun buildMinimizedBar() {
@@ -324,8 +324,6 @@ class BarService : AccessibilityService() {
         barClock = null
         barDate = null
         wm.addView(handle, lp)
-        barShown = true
-        if (inApp) { handle.visibility = View.GONE; handle.alpha = 0f; barShown = false }
     }
 
     private fun divider(): View = View(this).apply {
@@ -337,20 +335,6 @@ class BarService : AccessibilityService() {
         packageManager.getLaunchIntentForPackage(pkg)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(it)
-        }
-    }
-
-    private fun setBarShown(show: Boolean) {
-        val v = bar ?: return
-        if (show == barShown) return
-        barShown = show
-        v.animate().cancel()
-        if (show) {
-            v.visibility = View.VISIBLE
-            v.animate().translationX(0f).alpha(1f).setDuration(180).start()
-        } else {
-            v.animate().translationX(-v.width.toFloat()).alpha(0f).setDuration(160)
-                .withEndAction { if (!barShown) v.visibility = View.GONE }.start()
         }
     }
 

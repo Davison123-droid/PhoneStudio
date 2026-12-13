@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Phone Studio</string>
-    <string name="service_desc">Draws the island and the side taskbar over your screen, hides the taskbar while an app is open, and opens the power menu. It only reads which app is in front. It never reads screen content.</string>
+    <string name="service_desc">Keeps the island and taskbar visible over your apps and opens the power menu. It does not read app or screen content.</string>
 </resources>
