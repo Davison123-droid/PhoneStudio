@@ -80,13 +80,14 @@ class MainActivity : Activity() {
             isChecked = p.getBoolean(Prefs.ISLAND_ENABLED, true)
             setOnCheckedChangeListener { _, on -> p.edit().putBoolean(Prefs.ISLAND_ENABLED, on).apply() }
         })
-        col.addView(Switch(this).apply {
+        val customTimeSwitch = Switch(this).apply {
             text = "Use a custom island time"; setTextColor(Color.WHITE)
             isChecked = p.getBoolean(Prefs.CUSTOM_TIME_ENABLED, false)
             setOnCheckedChangeListener { _, on ->
                 p.edit().putBoolean(Prefs.CUSTOM_TIME_ENABLED, on).apply()
             }
-        })
+        }
+        col.addView(customTimeSwitch)
         col.addView(button("Set custom island time") {
             TimePickerDialog(
                 this,
@@ -96,6 +97,7 @@ class MainActivity : Activity() {
                         .putInt(Prefs.CUSTOM_TIME_MINUTE, minute)
                         .putBoolean(Prefs.CUSTOM_TIME_ENABLED, true)
                         .apply()
+                    customTimeSwitch.isChecked = true
                 },
                 p.getInt(Prefs.CUSTOM_TIME_HOUR, 12),
                 p.getInt(Prefs.CUSTOM_TIME_MINUTE, 0),
