@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.ListView
-import android.widget.Toast
 
 class AppsActivity : Activity() {
 
@@ -30,11 +29,6 @@ class AppsActivity : Activity() {
         list.setOnItemClickListener { _, _, i, _ ->
             val pkg = entries[i].pkg
             if (list.isItemChecked(i)) {
-                if (chosen.size >= 8) {
-                    list.setItemChecked(i, false)
-                    Toast.makeText(this, "The taskbar holds up to 8 apps.", Toast.LENGTH_SHORT).show()
-                    return@setOnItemClickListener
-                }
                 chosen.add(pkg)
             } else {
                 chosen.remove(pkg)

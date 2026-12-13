@@ -20,6 +20,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var notificationStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +77,16 @@ class MainActivity : Activity() {
         col.addView(section("Taskbar"))
         col.addView(button("Choose taskbar apps") { startActivity(Intent(this, AppsActivity::class.java)) })
         col.addView(text("Tap - to minimize the taskbar, then tap + on the left edge to restore it.", 12f, false, "#9AA3AD"))
+        col.addView(section("Notifications"))
+        notificationStatus = text("", 12f, false, "#9AA3AD")
+        col.addView(notificationStatus)
+        col.addView(button("Enable notification access") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        col.addView(text(
+            "Allow Phone Studio in Android's notification access settings to view notifications in the taskbar.",
+            12f, false, "#9AA3AD"
+        ))
 
         col.addView(section("Power button"))
         col.addView(Switch(this).apply {
@@ -93,6 +104,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         status.text = if (serviceOn()) "Service is running." else "Service is off. Turn on Phone Studio in accessibility settings."
+        notificationStatus.text = if (NotificationAccessService.hasAccess(this)) {
+            "Notification access is enabled."
+        } else {
+            "Notification access is off."
+        }
     }
 
     private fun serviceOn(): Boolean {

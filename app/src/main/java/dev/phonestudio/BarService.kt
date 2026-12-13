@@ -24,6 +24,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -46,6 +47,9 @@ class BarService : AccessibilityService() {
     private var bar: LinearLayout? = null
     private var barClock: TextView? = null
     private var barDate: TextView? = null
+    private var notificationCountView: TextView? = null
+    private var notificationPanel: View? = null
+    private var notificationRows: LinearLayout? = null
 
     private var power: View? = null
     private var battery = 0
@@ -63,6 +67,13 @@ class BarService : AccessibilityService() {
             val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
             if (level >= 0 && scale > 0) battery = level * 100 / scale
             refreshTexts()
+        }
+    }
+
+    private val notificationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            updateNotificationCount()
+            refreshNotificationRows()
         }
     }
 
@@ -88,8 +99,15 @@ class BarService : AccessibilityService() {
         } else {
             registerReceiver(batteryReceiver, filter)
         }
+        val notificationFilter = IntentFilter(NotificationStore.ACTION_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(notificationReceiver, notificationFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(notificationReceiver, notificationFilter)
+        }
         ready = true
         rebuild()
+        updateNotificationCount()
         ui.post(tick)
     }
 
@@ -116,6 +134,8 @@ class BarService : AccessibilityService() {
         ui.removeCallbacksAndMessages(null)
         try { prefs.unregisterOnSharedPreferenceChangeListener(prefListener) } catch (e: Exception) {}
         try { unregisterReceiver(batteryReceiver) } catch (e: Exception) {}
+        try { unregisterReceiver(notificationReceiver) } catch (e: Exception) {}
+        hideNotifications()
         hidePower()
         removeIsland()
         removeBar()
@@ -228,9 +248,6 @@ class BarService : AccessibilityService() {
         }
 
         val pm = packageManager
-        val maxApps = ((resources.displayMetrics.heightPixels / resources.displayMetrics.density - 190) / 50)
-            .toInt().coerceIn(1, 8)
-
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -261,16 +278,27 @@ class BarService : AccessibilityService() {
         box.addView(clock)
         box.addView(date)
         box.addView(divider())
+        box.addView(notificationButton(), LinearLayout.LayoutParams(dp(46), dp(46)))
 
-        for (pkg in Prefs.pinned(this).take(maxApps)) {
+        val appList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        for (pkg in Prefs.pinned(this)) {
             val icon = try { pm.getApplicationIcon(pkg) } catch (e: PackageManager.NameNotFoundException) { continue }
             val iv = ImageView(this).apply {
                 setImageDrawable(icon)
                 setPadding(dp(4), dp(4), dp(4), dp(4))
                 setOnClickListener { launch(pkg) }
             }
-            box.addView(iv, LinearLayout.LayoutParams(dp(46), dp(46)))
+            appList.addView(iv, LinearLayout.LayoutParams(dp(46), dp(46)))
         }
+        val appScroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(appList)
+        }
+        val scrollHeight = (resources.displayMetrics.heightPixels - dp(240)).coerceAtLeast(dp(46))
+        box.addView(appScroll, LinearLayout.LayoutParams(dp(46), scrollHeight))
 
         box.addView(divider())
         val pw = ImageView(this).apply {
@@ -291,6 +319,34 @@ class BarService : AccessibilityService() {
 
         bar = box; barClock = clock; barDate = date
         wm.addView(box, lp)
+        updateNotificationCount()
+    }
+
+    private fun notificationButton(): View {
+        val button = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showNotifications() }
+        }
+        button.addView(TextView(this).apply {
+            text = "N"
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(dp(46), dp(46)))
+        notificationCountView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#E53935"))
+                shape = GradientDrawable.OVAL
+            }
+            visibility = View.GONE
+        }
+        button.addView(notificationCountView, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END))
+        return button
     }
 
     private fun buildMinimizedBar() {
@@ -341,6 +397,109 @@ class BarService : AccessibilityService() {
     private fun removeBar() {
         bar?.let { try { wm.removeView(it) } catch (e: Exception) {} }
         bar = null; barClock = null; barDate = null
+        notificationCountView = null
+    }
+
+    private fun updateNotificationCount() {
+        val countView = notificationCountView ?: return
+        val count = NotificationStore.snapshot().size
+        countView.text = if (count > 99) "99+" else count.toString()
+        countView.visibility = if (count > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun showNotifications() {
+        if (notificationPanel != null) {
+            hideNotifications()
+            return
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            setOnClickListener { hideNotifications() }
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            isClickable = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1B1F24"))
+                cornerRadius = dp(22).toFloat()
+            }
+        }
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(label("Notifications", 18f, Color.WHITE, true),
+            LinearLayout.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(action("Close") { hideNotifications() })
+        card.addView(header)
+        notificationRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            addView(notificationRows)
+        }
+        card.addView(scroll, LinearLayout.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(card, FrameLayout.LayoutParams(
+            dp(340), resources.displayMetrics.heightPixels - dp(100), Gravity.CENTER
+        ))
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        )
+        notificationPanel = root
+        wm.addView(root, lp)
+        refreshNotificationRows()
+    }
+
+    private fun refreshNotificationRows() {
+        val rows = notificationRows ?: return
+        rows.removeAllViews()
+        if (!NotificationAccessService.hasAccess(this)) {
+            rows.addView(label(
+                "Grant notification access to view your notifications here.",
+                14f, Color.parseColor("#9AA3AD"), false
+            ))
+            rows.addView(action("Open notification access settings") {
+                startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            })
+            return
+        }
+        val notifications = NotificationStore.snapshot()
+        if (notifications.isEmpty()) {
+            rows.addView(label("No active notifications.", 14f, Color.parseColor("#9AA3AD"), false))
+            return
+        }
+        notifications.forEachIndexed { index, entry ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = entry.contentIntent != null
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            row.addView(label(entry.appName, 12f, Color.parseColor("#3DDC97"), true))
+            if (entry.title.isNotBlank()) row.addView(label(entry.title, 15f, Color.WHITE, true))
+            if (entry.text.isNotBlank()) row.addView(label(entry.text, 14f, Color.parseColor("#D7DCE2"), false))
+            row.setOnClickListener {
+                val pendingIntent = entry.contentIntent ?: return@setOnClickListener
+                hideNotifications()
+                try {
+                    pendingIntent.send()
+                } catch (_: android.app.PendingIntent.CanceledException) {
+                    android.widget.Toast.makeText(this, "This notification can no longer be opened.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            rows.addView(row)
+            if (index < notifications.lastIndex) rows.addView(divider())
+        }
+    }
+
+    private fun hideNotifications() {
+        notificationPanel?.let { try { wm.removeView(it) } catch (e: Exception) {} }
+        notificationPanel = null
+        notificationRows = null
     }
 
     // ---------- power ----------
